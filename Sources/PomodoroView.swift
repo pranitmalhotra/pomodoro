@@ -241,7 +241,7 @@ private struct SessionLogView: View {
                 .font(PomodoroTheme.display(24))
                 .tracking(-0.9)
             if sessions.isEmpty {
-                Text("Completed focus sessions appear here.")
+                Text("Logged focus sessions appear here.")
                     .foregroundStyle(PomodoroTheme.muted)
             } else {
                 ScrollView {
@@ -268,21 +268,25 @@ private struct SessionLogView: View {
     private func sessionRow(_ session: PomodoroState.Session) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
+                Text(session.completedAt, format: .dateTime.day().month().year().hour().minute())
+                    .lineLimit(1)
                 HStack(spacing: 8) {
-                    Text(session.completedAt, format: .dateTime.day().month().year().hour().minute())
-                        .lineLimit(1)
-                    Spacer()
-                    Text("25 min").foregroundStyle(PomodoroTheme.muted)
-                }
-                if let project = session.projectTag {
-                    Label(project, systemImage: "tag")
-                        .lineLimit(1)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(PomodoroTheme.mint)
-                        .help(project)
-                } else {
-                    Text("Untagged").foregroundStyle(PomodoroTheme.muted)
+                    if let project = session.projectTag {
+                        Label(project, systemImage: "tag")
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(PomodoroTheme.mint)
+                            .help(project)
+                    } else {
+                        Text("Untagged").foregroundStyle(PomodoroTheme.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Text(Duration.seconds(session.elapsedSeconds).formatted(
+                        .units(allowed: [.minutes, .seconds], width: .abbreviated)
+                    ))
+                    .foregroundStyle(PomodoroTheme.muted)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
             }
             Button {

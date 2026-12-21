@@ -74,6 +74,9 @@ struct PomodoroState: Codable {
         var id = UUID()
         let completedAt: Date
         var projectTag: String?
+        var durationSeconds: Int?
+
+        var elapsedSeconds: Int { durationSeconds ?? PomodoroState.focusSeconds }
     }
 
     var phase: Phase = .ready
@@ -81,6 +84,24 @@ struct PomodoroState: Codable {
     var phoneCancellations: [Date]?
     var usesRepeatingTimer: Bool? = true
     var projectTag: String?
+
+    private var sessionProjectTag: String? {
+        let tag = projectTag?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return tag == "" ? nil : tag
+    }
+
+    mutating func stop(at now: Date) -> Bool {
+        guard phase.endsAt != nil else { return false }
+        if case .focus = phase {
+            let elapsed = Self.focusSeconds - secondsRemaining(at: now)
+            if elapsed > 0 {
+                sessions.insert(Session(completedAt: now, projectTag: sessionProjectTag, durationSeconds: elapsed), at: 0)
+            }
+        }
+        cancelPhoneAlert()
+        phase = .ready
+        return true
+    }
 
     mutating func cancelPhoneAlert() {
         guard phase.phoneAlert != .off, let deadline = phase.breakEnd else { return }
@@ -96,14 +117,15 @@ struct PomodoroState: Codable {
         let repeatAfterBreak = usesRepeatingTimer ?? (phase.breakEnd.map { now < $0 } ?? true)
         usesRepeatingTimer = true
         let previousEnd = phase.endsAt
-        let tag = projectTag?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sessionTag = tag == "" ? nil : tag
+        let sessionTag = sessionProjectTag
         var completedSessions: [Session] = []
 
         cycle: while let deadline = phase.endsAt, now >= deadline {
             switch phase {
             case .focus(_, let alert):
-                completedSessions.append(Session(completedAt: deadline, projectTag: sessionTag))
+                completedSessions.append(
+                    Session(completedAt: deadline, projectTag: sessionTag, durationSeconds: Self.focusSeconds)
+                )
                 let breakEnd = deadline.addingTimeInterval(Double(Self.breakSeconds))
                 phase = .resting(Break(endsAt: breakEnd, phoneAlert: alert ?? (phoneAlertsEnabled ? .pending : .off)))
             case .resting:

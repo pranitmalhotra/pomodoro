@@ -127,13 +127,11 @@ final class PomodoroModel: ObservableObject {
     }
 
     func stopTimer() {
-        tick()
-        guard state.phase.endsAt != nil else { return }
-        var updated = state
-        updated.cancelPhoneAlert()
-        updated.phase = .ready
-        save(updated)
         let now = Date()
+        tick(at: now)
+        var updated = state
+        guard updated.stop(at: now) else { return }
+        save(updated)
         updateCountdown(at: now)
         nextCancellationAttempt = .distantPast
         syncPhoneAlerts(at: now)
