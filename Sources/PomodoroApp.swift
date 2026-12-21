@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 final class TimerPanel: NSPanel {
@@ -12,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var panel: TimerPanel!
     private var statusItem: NSStatusItem!
     private var visibilityItem: NSMenuItem!
+    private var openAtLoginItem: NSMenuItem!
+    private var loginSettingsItem: NSMenuItem!
     private var clock: Timer?
     private var statusSeconds: Int?
 
@@ -70,6 +73,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         visibilityItem.title = panel.isVisible ? "Hide Timer" : "Show Timer"
+        let status = SMAppService.mainApp.status
+        switch status {
+        case .enabled: openAtLoginItem.state = .on
+        case .requiresApproval: openAtLoginItem.state = .mixed
+        default: openAtLoginItem.state = .off
+        }
+        loginSettingsItem.isHidden = status != .requiresApproval
     }
 
     private func installStatusMenu() {
@@ -81,6 +91,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         visibilityItem = NSMenuItem(title: "Hide Timer", action: #selector(toggleTimer), keyEquivalent: "")
         visibilityItem.target = self
         menu.addItem(visibilityItem)
+        menu.addItem(.separator())
+        openAtLoginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleOpenAtLogin), keyEquivalent: "")
+        openAtLoginItem.target = self
+        menu.addItem(openAtLoginItem)
+        loginSettingsItem = NSMenuItem(title: "Login Items Settings…", action: #selector(openLoginSettings), keyEquivalent: "")
+        loginSettingsItem.target = self
+        menu.addItem(loginSettingsItem)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Pomodoro", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
@@ -107,6 +124,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             showTimer()
         }
+    }
+
+    @objc private func toggleOpenAtLogin() {
+        let service = SMAppService.mainApp
+        let status = service.status
+        let enabling = status != .enabled && status != .requiresApproval
+        do {
+            if enabling {
+                try service.register()
+            } else {
+                try service.unregister()
+            }
+        } catch {
+            if enabling && service.status == .requiresApproval {
+                openLoginSettings()
+                return
+            }
+            let alert = NSAlert(error: error)
+            alert.messageText = enabling ? "Couldn’t enable Open at Login" : "Couldn’t disable Open at Login"
+            NSApp.activate()
+            alert.runModal()
+            return
+        }
+        if enabling && service.status == .requiresApproval {
+            openLoginSettings()
+        }
+    }
+
+    @objc private func openLoginSettings() {
+        SMAppService.openSystemSettingsLoginItems()
     }
 
     @objc private func updateClock() {
