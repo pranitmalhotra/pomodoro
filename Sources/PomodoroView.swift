@@ -83,7 +83,7 @@ struct PomodoroView: View {
 
             iconButton("Session log", symbol: "list.bullet") { showHistory.toggle() }
                 .popover(isPresented: $showHistory) {
-                    SessionLogView(sessions: model.state.sessions)
+                    SessionLogView(model: model)
                 }
             iconButton("Android alerts", symbol: model.phoneAlertsEnabled ? "bell.badge" : "bell") {
                 showPhone.toggle()
@@ -231,9 +231,11 @@ private struct CountdownProgressStyle: ProgressViewStyle {
 }
 
 private struct SessionLogView: View {
-    let sessions: [PomodoroState.Session]
+    @ObservedObject var model: PomodoroModel
+    @State private var pendingDeletion: PomodoroState.Session?
 
     var body: some View {
+        let sessions = model.state.sessions
         VStack(alignment: .leading, spacing: 12) {
             Text("Session log")
                 .font(PomodoroTheme.display(24))
@@ -245,30 +247,15 @@ private struct SessionLogView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(sessions) { session in
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 8) {
-                                    Text(session.completedAt, format: .dateTime.day().month().year().hour().minute())
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Text("25 min").foregroundStyle(PomodoroTheme.muted)
-                                }
-                                if let project = session.projectTag {
-                                    Label(project, systemImage: "tag")
-                                        .lineLimit(1)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(PomodoroTheme.mint)
-                                        .help(project)
-                                } else {
-                                    Text("Untagged").foregroundStyle(PomodoroTheme.muted)
-                                }
-                            }
-                            .frame(height: 58, alignment: .leading)
+                            sessionRow(session)
                             Rectangle().fill(PomodoroTheme.line).frame(height: 1)
                         }
                     }
                 }
                 .frame(height: min(CGFloat(sessions.count) * 59, 236))
+            }
+            if let session = pendingDeletion {
+                deleteConfirmation(session)
             }
         }
         .font(PomodoroTheme.mono())
@@ -276,6 +263,66 @@ private struct SessionLogView: View {
         .padding(16)
         .frame(width: 320, alignment: .leading)
         .background(PomodoroTheme.surface)
+    }
+
+    private func sessionRow(_ session: PomodoroState.Session) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(session.completedAt, format: .dateTime.day().month().year().hour().minute())
+                        .lineLimit(1)
+                    Spacer()
+                    Text("25 min").foregroundStyle(PomodoroTheme.muted)
+                }
+                if let project = session.projectTag {
+                    Label(project, systemImage: "tag")
+                        .lineLimit(1)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(PomodoroTheme.mint)
+                        .help(project)
+                } else {
+                    Text("Untagged").foregroundStyle(PomodoroTheme.muted)
+                }
+            }
+            Button {
+                pendingDeletion = session
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 12))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(FlatButtonStyle())
+            .accessibilityLabel("Delete session")
+            .help("Delete session")
+        }
+        .frame(height: 58)
+    }
+
+    private func deleteConfirmation(_ session: PomodoroState.Session) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Delete this session?")
+            Text(session.completedAt, format: .dateTime.day().month().year().hour().minute())
+                .foregroundStyle(PomodoroTheme.muted)
+            HStack(spacing: 8) {
+                Spacer()
+                Button {
+                    pendingDeletion = nil
+                } label: {
+                    Text("Cancel").padding(8)
+                }
+                .buttonStyle(FlatButtonStyle())
+                Button(role: .destructive) {
+                    model.deleteSession(id: session.id)
+                    pendingDeletion = nil
+                } label: {
+                    Text("Delete").padding(8)
+                }
+                .buttonStyle(FlatButtonStyle(fill: PomodoroTheme.dark, ink: .white, border: PomodoroTheme.dark))
+            }
+        }
+        .padding(8)
+        .background(PomodoroTheme.cream)
     }
 }
 

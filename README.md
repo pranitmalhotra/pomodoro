@@ -8,6 +8,8 @@ To launch Pomodoro when you sign in to your Mac, install the app in Applications
 
 Select **Start focus** to start alternating 25 minutes of focus with 5 minutes of break. The timer starts each phase automatically until you select **Stop timer**, which is available during focus and breaks. Use the list button to see completed focus sessions.
 
+To remove a completed session, click the trash button beside it in the session log, then choose **Delete**.
+
 Type a name in the **Project** field to tag a focus session. Use the arrow beside the field to reuse a recent tag. The selected tag carries over to the next focus session until you change or clear it. Changing it during focus updates the tag for that session. Completed sessions keep their saved tags in the session log.
 
 ## Android alerts

@@ -148,6 +148,13 @@ final class PomodoroModel: ObservableObject {
         save(updated)
     }
 
+    func deleteSession(id: UUID) {
+        var updated = state
+        guard let index = updated.sessions.firstIndex(where: { $0.id == id }) else { return }
+        updated.sessions.remove(at: index)
+        save(updated)
+    }
+
     func tick(at now: Date = Date(), playSound: Bool = true) {
         var updated = state
         let needsRepeatMigration = updated.usesRepeatingTimer == nil
