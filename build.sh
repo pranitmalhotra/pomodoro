@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 app="$PWD/.build/Pomodoro.app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Fonts"
 
 build_for() {
     xcrun swiftc -O -target "$1-apple-macos14.0" Sources/*.swift -o "$2"
@@ -18,5 +18,7 @@ else
 fi
 
 cp Info.plist "$app/Contents/Info.plist"
+cp Resources/Pomodoro.icns "$app/Contents/Resources/"
+cp Resources/Fonts/* "$app/Contents/Resources/Fonts/"
 codesign --force --sign - "$app"
 printf '%s\n' "$app"

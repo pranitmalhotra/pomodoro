@@ -1,10 +1,12 @@
 # Pomodoro
 
-[Download Pomodoro for macOS](downloads/Pomodoro-macOS.zip?raw=true). It runs on Apple silicon and Intel Macs with macOS 14 or later. Unzip the download and drag `Pomodoro.app` into Applications. The app has an ad hoc signature. macOS may ask for approval to open it, and managed Macs may require IT approval. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
+[Download Pomodoro for macOS](https://github.com/pranitmalhotra/pomodoro/releases/latest/download/Pomodoro-macOS.zip) or [build it from source](#build). Pomodoro runs on Apple silicon and Intel Macs with macOS 14 or later. Unzip the download and drag `Pomodoro.app` into Applications. The app has an ad hoc signature. macOS may ask for approval to open it, and managed Macs may require IT approval. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
 
-The floating timer starts in the upper-right corner. Drag its top bar to move it and its bottom-left handle to resize it. Pomodoro remembers the position and size. Use the timer icon in the Mac menu bar to hide or show it.
+The floating timer starts in the upper-right corner. Drag its top bar to move it and its bottom-left handle to resize it. Pomodoro remembers the position and size. The Mac menu bar shows the countdown in `MM:SS` even with the window hidden. It shows `25:00` when ready. Click the countdown to show or hide the window or quit Pomodoro.
 
 Select **Start focus** to start alternating 25 minutes of focus with 5 minutes of break. The timer starts each phase automatically until you select **Stop timer**, which is available during focus and breaks. Use the list button to see completed focus sessions.
+
+Type a name in the **Project** field to tag a focus session. Use the arrow beside the field to reuse a recent tag. The selected tag carries over to the next focus session until you change or clear it. Changing it during focus updates the tag for that session. Completed sessions keep their saved tags in the session log.
 
 ## Android alerts
 

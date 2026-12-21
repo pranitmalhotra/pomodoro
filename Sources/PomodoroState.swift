@@ -73,12 +73,14 @@ struct PomodoroState: Codable {
     struct Session: Codable, Identifiable {
         var id = UUID()
         let completedAt: Date
+        var projectTag: String?
     }
 
     var phase: Phase = .ready
     var sessions: [Session] = []
     var phoneCancellations: [Date]?
     var usesRepeatingTimer: Bool? = true
+    var projectTag: String?
 
     mutating func cancelPhoneAlert() {
         guard phase.phoneAlert != .off, let deadline = phase.breakEnd else { return }
@@ -94,12 +96,14 @@ struct PomodoroState: Codable {
         let repeatAfterBreak = usesRepeatingTimer ?? (phase.breakEnd.map { now < $0 } ?? true)
         usesRepeatingTimer = true
         let previousEnd = phase.endsAt
+        let tag = projectTag?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sessionTag = tag == "" ? nil : tag
         var completedSessions: [Session] = []
 
         cycle: while let deadline = phase.endsAt, now >= deadline {
             switch phase {
             case .focus(_, let alert):
-                completedSessions.append(Session(completedAt: deadline))
+                completedSessions.append(Session(completedAt: deadline, projectTag: sessionTag))
                 let breakEnd = deadline.addingTimeInterval(Double(Self.breakSeconds))
                 phase = .resting(Break(endsAt: breakEnd, phoneAlert: alert ?? (phoneAlertsEnabled ? .pending : .off)))
             case .resting:

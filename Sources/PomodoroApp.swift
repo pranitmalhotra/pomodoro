@@ -13,8 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var visibilityItem: NSMenuItem!
     private var clock: Timer?
+    private var statusSeconds: Int?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        PomodoroTheme.registerFonts()
         let frame = CGRect(origin: .zero, size: PomodoroView.defaultSize)
         panel = TimerPanel(
             contentRect: frame, styleMask: [.borderless, .resizable, .nonactivatingPanel],
@@ -23,10 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.isOpaque = true
+        panel.hasShadow = false
         panel.title = "Pomodoro"
         let contentView = NSView(frame: frame)
         let hostingView = NSHostingView(rootView: PomodoroView(model: model))
@@ -39,11 +39,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.maxSize = PomodoroView.maximumSize
         positionPanel()
         panel.setFrameUsingName(overlayFrameName)
+        let restoredFrame = panel.frame
+        let width = max(restoredFrame.width, panel.minSize.width)
+        let height = max(restoredFrame.height, panel.minSize.height)
+        if width != restoredFrame.width || height != restoredFrame.height {
+            panel.setFrame(
+                CGRect(x: restoredFrame.maxX - width, y: restoredFrame.maxY - height, width: width, height: height),
+                display: false
+            )
+        }
         panel.setFrameAutosaveName(overlayFrameName)
+        model.tick(playSound: false)
         installStatusMenu()
         showTimer()
 
-        model.tick(playSound: false)
         let clock = Timer(timeInterval: 0.25, target: self, selector: #selector(updateClock), userInfo: nil, repeats: true)
         clock.tolerance = 0.05
         RunLoop.main.add(clock, forMode: .common)
@@ -64,9 +73,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func installStatusMenu() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "timer", accessibilityDescription: "Pomodoro")
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.toolTip = "Pomodoro"
+        updateStatusCountdown()
 
         let menu = NSMenu()
         visibilityItem = NSMenuItem(title: "Hide Timer", action: #selector(toggleTimer), keyEquivalent: "")
@@ -102,6 +111,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func updateClock() {
         model.tick()
+        updateStatusCountdown()
+    }
+
+    private func updateStatusCountdown() {
+        let seconds = model.remainingSeconds
+        guard statusSeconds != seconds else { return }
+        statusSeconds = seconds
+        statusItem.button?.attributedTitle = NSAttributedString(
+            string: model.countdownText,
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)]
+        )
     }
 }
 

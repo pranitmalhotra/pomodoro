@@ -3,175 +3,230 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 struct PomodoroView: View {
-    static let defaultSize = CGSize(width: 292, height: 202)
-    static let minimumSize = CGSize(width: 224, height: 168)
+    static let defaultSize = CGSize(width: 344, height: 260)
+    static let minimumSize = CGSize(width: 280, height: 228)
     static let maximumSize = CGSize(width: 640, height: 440)
 
     @ObservedObject var model: PomodoroModel
     @State private var showHistory = false
     @State private var showPhone = false
+    @FocusState private var projectFieldFocused: Bool
 
     private var phase: PomodoroState.Phase { model.state.phase }
-    private let pearl = Color(red: 0.98, green: 0.96, blue: 0.93)
-    private let muted = Color(red: 0.77, green: 0.74, blue: 0.70)
 
-    private var accent: Color {
-        if case .resting = phase {
-            return Color(red: 0.68, green: 0.86, blue: 0.75)
+    private var phaseLabel: (title: String, color: Color) {
+        switch phase {
+        case .ready: ("Ready", PomodoroTheme.line)
+        case .focus: ("Focus", PomodoroTheme.green)
+        case .resting: ("Break", PomodoroTheme.pink)
         }
-        return Color(red: 1, green: 0.74, blue: 0.60)
     }
 
-    private var phaseTitle: String {
-        switch phase {
-        case .ready: "Ready"
-        case .focus: "Focus"
-        case .resting: "Break"
+    private var recentProjects: [String] {
+        var seen = Set<String>()
+        var projects: [String] = []
+        for session in model.state.sessions {
+            if let tag = session.projectTag, seen.insert(tag).inserted {
+                projects.append(tag)
+                if projects.count == 8 { break }
+            }
         }
+        return projects
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let scale = min(geometry.size.width / Self.defaultSize.width, geometry.size.height / Self.defaultSize.height)
-            timerContent(digitScale: scale)
+        VStack(spacing: 0) {
+            toolbar
+            countdown
+            VStack(spacing: 8) {
+                projectField
+                controls
+                alertStatus
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(PomodoroTheme.surface)
         }
-        .foregroundStyle(pearl)
-        .background {
-            RoundedRectangle(cornerRadius: 19)
-                .fill(Color(red: 0.15, green: 0.13, blue: 0.14))
-                .strokeBorder(.white.opacity(0.13), lineWidth: 1)
-        }
+        .font(PomodoroTheme.mono())
+        .foregroundStyle(PomodoroTheme.slate)
+        .background(PomodoroTheme.surface)
+        .overlay { Rectangle().strokeBorder(PomodoroTheme.line, lineWidth: 1).allowsHitTesting(false) }
         .overlay(alignment: .bottomLeading) {
             Image(systemName: "arrow.down.left")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(muted)
-                .offset(x: 2, y: -2)
-                .frame(width: 20, height: 20)
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(PomodoroTheme.muted)
+                .frame(width: 16, height: 16)
                 .overlay { OverlayHandle(action: .resize) }
                 .accessibilityHidden(true)
         }
+        .environment(\.colorScheme, .light)
     }
 
-    private func timerContent(digitScale: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 7) {
-                HStack(spacing: 7) {
-                    Circle().fill(accent).frame(width: 7, height: 7)
-                        .accessibilityHidden(true)
-                    Text(phaseTitle)
-                        .font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(muted)
-                        .accessibilityHidden(true)
-                    Spacer()
-                }
-                .frame(height: 28)
-                .overlay { OverlayHandle(action: .move).accessibilityHidden(true) }
+    private var toolbar: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Rectangle()
+                    .fill(phaseLabel.color)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(phaseLabel.title.uppercased())
+                    .tracking(0.6)
+                Spacer()
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(PomodoroTheme.muted)
+                    .accessibilityHidden(true)
+                Spacer()
+            }
+            .frame(height: 36)
+            .overlay { OverlayHandle(action: .move).accessibilityHidden(true) }
 
-                iconButton("Session log", symbol: "list.bullet") {
-                    showHistory.toggle()
-                }
+            iconButton("Session log", symbol: "list.bullet") { showHistory.toggle() }
                 .popover(isPresented: $showHistory) {
                     SessionLogView(sessions: model.state.sessions)
                 }
-                iconButton("Android alerts", symbol: model.phoneAlertsEnabled ? "bell.badge" : "bell") {
-                    showPhone.toggle()
-                }
-                .popover(isPresented: $showPhone) {
-                    PhoneSetupView(model: model)
-                }
+            iconButton("Android alerts", symbol: model.phoneAlertsEnabled ? "bell.badge" : "bell") {
+                showPhone.toggle()
             }
-
-            let seconds = model.remainingSeconds
-            Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
-                .font(.system(size: 63 * digitScale, weight: .medium, design: .rounded).monospacedDigit())
-                .tracking(-2)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("\(seconds / 60) minutes, \(seconds % 60) seconds")
-
-            ProgressView(value: Double(phase.duration - seconds), total: Double(phase.duration))
-                .progressViewStyle(CountdownProgressStyle(accent: accent))
-                .accessibilityHidden(true)
-
-            alertStatus.frame(height: 16)
-            controls.frame(height: 34)
+            .popover(isPresented: $showPhone) {
+                PhoneSetupView(model: model)
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 13)
+        .padding(.horizontal, 16)
+    }
+
+    private var countdown: some View {
+        let seconds = model.remainingSeconds
+        return VStack(spacing: 0) {
+            GeometryReader { geometry in
+                let size = min(116, geometry.size.width * 0.28, geometry.size.height * 0.78)
+                Text(model.countdownText)
+                    .font(PomodoroTheme.display(size, heavy: true).monospacedDigit())
+                    .tracking(-size * 0.025)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(PomodoroTheme.ink)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("\(seconds / 60) minutes, \(seconds % 60) seconds")
+            }
+            ProgressView(value: Double(phase.duration - seconds), total: Double(phase.duration))
+                .progressViewStyle(CountdownProgressStyle())
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .accessibilityHidden(true)
+        }
+        .background { DottedCanvas() }
+        .overlay(alignment: .top) { PomodoroTheme.line.frame(height: 1).allowsHitTesting(false) }
+        .overlay(alignment: .bottom) { PomodoroTheme.line.frame(height: 1).allowsHitTesting(false) }
+    }
+
+    private var projectField: some View {
+        let projects = recentProjects
+        return HStack(spacing: 8) {
+            Image(systemName: "tag")
+                .font(.system(size: 11))
+                .accessibilityHidden(true)
+            Text("PROJECT")
+                .font(PomodoroTheme.mono(11))
+                .tracking(0.6)
+                .accessibilityHidden(true)
+            TextField(
+                "Project tag",
+                text: Binding(get: { model.state.projectTag ?? "" }, set: model.setProjectTag),
+                prompt: Text("Untagged").foregroundStyle(PomodoroTheme.muted)
+            )
+            .textFieldStyle(.plain)
+            .focused($projectFieldFocused)
+            .onSubmit { projectFieldFocused = false }
+            if !projects.isEmpty {
+                Menu {
+                    Button("Untagged") { model.setProjectTag("") }
+                    Divider()
+                    ForEach(projects, id: \.self) { project in
+                        Button(project) { model.setProjectTag(project) }
+                    }
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Recent project tags")
+                .help("Recent project tags")
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 30)
+        .background(PomodoroTheme.cream)
+        .overlay {
+            Rectangle()
+                .strokeBorder(projectFieldFocused ? PomodoroTheme.slate : PomodoroTheme.line, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var controls: some View {
+        let ready = phase.endsAt == nil
+        return Button {
+            if ready { model.startFocus() } else { model.stopTimer() }
+        } label: {
+            Label(ready ? "Start focus" : "Stop timer", systemImage: ready ? "play.fill" : "stop.fill")
+                .tracking(0.6)
+                .frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(FlatButtonStyle(
+            fill: ready ? PomodoroTheme.green : PomodoroTheme.dark,
+            ink: ready ? PomodoroTheme.ink : .white,
+            border: ready ? PomodoroTheme.green : PomodoroTheme.dark
+        ))
+    }
+
+    private var alertMessage: String? {
+        if model.state.phoneCancellations?.isEmpty == false {
+            return "Canceling Android alert…"
+        }
+        switch phase.phoneAlert {
+        case .off: return nil
+        case .pending:
+            let seconds = phase.breakEnd?.timeIntervalSinceNow ?? 0
+            return seconds > 12 ? "Scheduling Android alert…" : "Android alert unavailable"
+        case .scheduled: return "Android alert scheduled"
+        }
     }
 
     @ViewBuilder
-    private var controls: some View {
-        switch phase {
-        case .ready:
-            Button(action: model.startFocus) {
-                Label("Start focus", systemImage: "play.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .foregroundStyle(Color(red: 0.20, green: 0.12, blue: 0.09))
-                    .background(accent, in: RoundedRectangle(cornerRadius: 9))
-            }
-            .buttonStyle(.plain)
-        case .focus, .resting:
-            Button(action: model.stopTimer) {
-                Label("Stop timer", systemImage: "stop.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
     private var alertStatus: some View {
-        ZStack {
-            Color.clear
-            if model.state.phoneCancellations?.isEmpty == false {
-                Text("Canceling Android alert…")
-            } else {
-                switch phase.phoneAlert {
-                case .off:
-                    EmptyView()
-                case .pending:
-                    let seconds = phase.breakEnd?.timeIntervalSinceNow ?? 0
-                    Text(seconds > 12 ? "Scheduling Android alert…" : "Android alert unavailable")
-                case .scheduled:
-                    Label("Android alert scheduled", systemImage: "checkmark.circle")
-                }
-            }
+        if let alertMessage {
+            Text(alertMessage)
+                .font(PomodoroTheme.mono(10))
+                .foregroundStyle(PomodoroTheme.muted)
+                .lineLimit(1)
         }
-        .font(.system(size: 11))
-        .foregroundStyle(muted)
     }
 
     private func iconButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 30, height: 28)
-                .foregroundStyle(muted)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 28, height: 24)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FlatButtonStyle())
         .accessibilityLabel(title)
         .help(title)
     }
 }
 
 private struct CountdownProgressStyle: ProgressViewStyle {
-    let accent: Color
-
     func makeBody(configuration: Configuration) -> some View {
         GeometryReader { geometry in
-            Capsule().fill(.white.opacity(0.12))
+            Rectangle().fill(PomodoroTheme.line)
                 .overlay(alignment: .leading) {
-                    Capsule().fill(accent)
+                    Rectangle().fill(PomodoroTheme.slate)
                         .frame(width: geometry.size.width * (configuration.fractionCompleted ?? 0))
                 }
         }
-        .frame(height: 4)
+        .frame(height: 3)
     }
 }
 
@@ -180,29 +235,47 @@ private struct SessionLogView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Session log").font(.headline)
+            Text("Session log")
+                .font(PomodoroTheme.display(24))
+                .tracking(-0.9)
             if sessions.isEmpty {
                 Text("Completed focus sessions appear here.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PomodoroTheme.muted)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(sessions) { session in
-                            HStack {
-                                Text(session.completedAt, format: .dateTime.day().month().year().hour().minute())
-                                Spacer()
-                                Text("25 min").foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    Text(session.completedAt, format: .dateTime.day().month().year().hour().minute())
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Text("25 min").foregroundStyle(PomodoroTheme.muted)
+                                }
+                                if let project = session.projectTag {
+                                    Label(project, systemImage: "tag")
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(PomodoroTheme.mint)
+                                        .help(project)
+                                } else {
+                                    Text("Untagged").foregroundStyle(PomodoroTheme.muted)
+                                }
                             }
-                            .padding(.vertical, 8)
-                            Divider()
+                            .frame(height: 58, alignment: .leading)
+                            Rectangle().fill(PomodoroTheme.line).frame(height: 1)
                         }
                     }
                 }
-                .frame(height: min(CGFloat(sessions.count) * 36, 228))
+                .frame(height: min(CGFloat(sessions.count) * 59, 236))
             }
         }
+        .font(PomodoroTheme.mono())
+        .foregroundStyle(PomodoroTheme.slate)
         .padding(16)
-        .frame(width: 290, alignment: .leading)
+        .frame(width: 320, alignment: .leading)
+        .background(PomodoroTheme.surface)
     }
 }
 
@@ -214,9 +287,11 @@ private struct PhoneSetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Android alerts").font(.headline)
+            Text("Android alerts")
+                .font(PomodoroTheme.display(24))
+                .tracking(-0.9)
             Text("Install ntfy on Android and scan to subscribe. You can also add the topic below in ntfy.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PomodoroTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let qr = qrCode(for: "ntfy://ntfy.sh/\(model.notifier.topic)?display=Pomodoro") {
@@ -225,39 +300,52 @@ private struct PhoneSetupView: View {
                     .resizable()
                     .frame(width: 144, height: 144)
                     .padding(10)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    .background(.white)
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("Scan to subscribe in ntfy")
             }
 
             Text(model.notifier.topic)
-                .font(.system(.caption, design: .monospaced))
+                .font(PomodoroTheme.mono(11))
                 .textSelection(.enabled)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PomodoroTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
-                Button(copied ? "Copied" : "Copy topic") {
+                Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(model.notifier.topic, forType: .string)
                     copied = true
+                } label: {
+                    Text(copied ? "Copied" : "Copy topic")
+                        .padding(8)
                 }
-                Button(sending ? "Sending…" : "Send test", action: sendTest)
-                    .disabled(sending)
+                .buttonStyle(FlatButtonStyle())
+                Button(action: sendTest) {
+                    Text(sending ? "Sending…" : "Send test")
+                        .padding(8)
+                }
+                .buttonStyle(FlatButtonStyle(fill: PomodoroTheme.green, ink: PomodoroTheme.ink, border: PomodoroTheme.green))
+                .disabled(sending)
+                .opacity(sending ? 0.6 : 1)
             }
             if !testStatus.isEmpty {
-                Text(testStatus).font(.caption).foregroundStyle(.secondary)
+                Text(testStatus).font(PomodoroTheme.mono(11)).foregroundStyle(PomodoroTheme.muted)
             }
 
             Divider()
             Toggle("Alert me at the end of breaks", isOn: $model.phoneAlertsEnabled)
+                .toggleStyle(.checkbox)
             Text("Wait for the timer to say Android alert scheduled before putting your Mac to sleep. Enable Instant delivery in ntfy on Android for timely alerts.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(PomodoroTheme.mono(11))
+                .foregroundStyle(PomodoroTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .font(PomodoroTheme.mono())
+        .foregroundStyle(PomodoroTheme.slate)
         .padding(16)
-        .frame(width: 310)
+        .frame(width: 340)
+        .background(PomodoroTheme.surface)
     }
 
     private func sendTest() {

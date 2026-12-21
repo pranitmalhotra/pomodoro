@@ -97,6 +97,10 @@ final class PomodoroModel: ObservableObject {
     private var nextCancellationAttempt = Date.distantPast
     private var syncingPhoneAlert = false
 
+    var countdownText: String {
+        String(format: "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let saved = defaults.data(forKey: "pomodoroState")
@@ -133,6 +137,15 @@ final class PomodoroModel: ObservableObject {
         updateCountdown(at: now)
         nextCancellationAttempt = .distantPast
         syncPhoneAlerts(at: now)
+    }
+
+    func setProjectTag(_ tag: String) {
+        let selection = tag.isEmpty ? nil : tag
+        guard selection != state.projectTag else { return }
+        tick()
+        var updated = state
+        updated.projectTag = selection
+        save(updated)
     }
 
     func tick(at now: Date = Date(), playSound: Bool = true) {
