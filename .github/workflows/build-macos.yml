@@ -23,7 +23,7 @@ jobs:
       - name: Build and verify the universal app
         run: |
           bash build.sh --universal
-          xcrun lipo -verify_arch arm64 x86_64 .build/Pomodoro.app/Contents/MacOS/Pomodoro
+          xcrun lipo .build/Pomodoro.app/Contents/MacOS/Pomodoro -verify_arch arm64 x86_64
           codesign --verify --strict --all-architectures .build/Pomodoro.app
       - name: Package the app
         run: ditto -c -k --sequesterRsrc --keepParent .build/Pomodoro.app Pomodoro-macOS.zip
